@@ -84,6 +84,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -110,6 +111,21 @@ DEFAULT_BASE_URL = "https://api.retellai.com"
 
 class RetellError(RuntimeError):
     pass
+
+
+# Retell's legacy list endpoints, deprecated 2026-06-15. Retell flagged a
+# workspace for POST /v2/list-calls from python-urllib after its scripts were
+# clean: hand-typed one-off runs through _request() still sent it. _request()
+# refuses these paths before any request goes out.
+# docs.retellai.com/deprecation-notice/2026/06-15_legacy_list_endpoints
+LEGACY_LIST_PATHS = re.compile(
+    r"^/(v2/list-calls|list-chat|list-conversation-flows"
+    r"|list-conversation-flow-components|list-phone-numbers|list-retell-llms"
+    r"|list-batch-tests|list-test-case-definitions|list-test-runs)(?=/|\?|$)")
+LEGACY_HINT = {
+    "/v2/list-calls": "POST /v3/list-calls, or list_calls()",
+    "/list-chat": "POST /v3/list-chats",
+}
 
 
 # --------------------------------------------------------------------------
@@ -285,6 +301,12 @@ class RetellClient:
         return f"<RetellClient base_url={self.base_url} key=***>"
 
     def _request(self, method, path, body=None, query=None):
+        legacy = LEGACY_LIST_PATHS.match(path)
+        if legacy:
+            hint = LEGACY_HINT.get(legacy.group(0), "/v2" + legacy.group(0))
+            raise RetellError(
+                f"refusing deprecated Retell endpoint {method} {path}. "
+                f"Use {hint}; it returns items, has_more, pagination_key.")
         url = f"{self.base_url}{path}"
         if query:
             pairs = "&".join(f"{k}={v}" for k, v in query.items() if v is not None)
