@@ -5,7 +5,9 @@ description: Runs at the start of any Retell agent work session. Asks which clie
 
 # Start a session
 
-Run this before any other retell skill, once per session.
+Run this before client agent work, once per session.
+For maintenance of the kit itself, no client selection or live pull is needed.
+Use synthetic fixtures. Do not use a client account for kit self-tests.
 
 ## Step 1: find the kit
 

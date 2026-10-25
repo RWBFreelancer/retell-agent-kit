@@ -35,3 +35,13 @@ and diff tools do not; they read local files only.
 If `sandbox/run.py` or another billed tool is called without a prior
 go-ahead in this session, stop and run this skill first. A go-ahead for
 one action does not cover the next one.
+
+
+## Local test method
+
+`tools/localtest.py` uses OpenRouter or the ChatGPT file bridge. Run `local-test`
+for bulk flow checks before a large Retell sandbox round. No Retell test charge
+applies to local execution. OpenRouter still has API costs. ChatGPT uses account
+allowance. Keep voice tests and historical agreement separate from local logic.
+Retell sandboxes must verify both stored model fields before the first chat.
+See `docs/reference/local-testing.md` and `kit/testmodels.py`.

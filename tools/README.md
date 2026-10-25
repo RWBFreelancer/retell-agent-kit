@@ -50,6 +50,14 @@ shape are specific to each client's agent; use `agentkit.py update` (in
 `kit/`) with the exact fields for that client, and keep the change
 recorded in the client's `CHANGELOG.md`.
 
+## Local flow tests
+
+`localtest.py` runs a local source copy with OpenRouter or a ChatGPT file bridge.
+Use `--client` before the subcommand for agent slugs and account selection.
+No Retell sandbox or downstream write runs. It outputs in-call and post-call
+fields, route events, model evidence, and review findings. Read
+`docs/reference/local-testing.md` for private paths, cost limits, and limits.
+
 ## Retell: test
 
 | Tool | Use |

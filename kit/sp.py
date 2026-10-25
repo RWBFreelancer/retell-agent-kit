@@ -53,6 +53,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testmodels
 from retellkit import (RetellClient, RetellError, load_env,  # noqa: E402
                        project_root)
 import promptlint  # noqa: E402
@@ -72,7 +73,7 @@ CHEAP_TURNS = 5              # above this, --yes is required
 LLM_FIELDS = (
     "general_prompt", "begin_message", "general_tools", "states",
     "starting_state", "default_dynamic_variables", "knowledge_base_ids",
-    "model", "model_temperature", "model_high_priority",
+    "model", "model_config", "model_temperature", "model_high_priority",
     "tool_call_strict_mode", "start_speaker", "kb_config", "mcps",
 )
 
@@ -166,19 +167,24 @@ def cmd_pull(a):
 class Sandbox:
     """A throwaway LLM plus a throwaway chat agent. Always version 0."""
 
-    def __init__(self, client, llm_obj, label="run"):
-        self.client = client
-        body = clean_llm(llm_obj)
-        body.setdefault("general_prompt", "")
-        self.llm = client.create_llm(body)
-        self.llm_id = self.llm["llm_id"]
-        record("llms", self.llm_id)
-        self.agent = client.create_chat_agent(
-            {"type": "retell-llm", "llm_id": self.llm_id},
-            agent_name=f"{SANDBOX_PREFIX} {label} {int(time.time())}")
-        self.agent_id = self.agent["agent_id"]
-        record("chat_agents", self.agent_id)
-        self.chat_id = None
+    def __init__(self, client, llm_obj, label="run", model=testmodels.DEFAULT_TEST_MODEL):
+        self.client=client;self.llm_id=None;self.agent_id=None;self.chat_id=None
+        self.model=model
+        forced=testmodels.force_llm(llm_obj,model)
+        try:
+            self.llm=client.create_llm(clean_llm(forced))
+            self.llm_id=self.llm.get('llm_id' if 'llm'=='llm' else 'conversation_flow_id')
+            if not self.llm_id:raise RetellError('Created sandbox has no ID.')
+            record('llms',self.llm_id)
+            testmodels.verify_llm(client.get_llm(self.llm_id),model)
+            self.agent=client.create_chat_agent({'type':'retell-llm','llm_id':self.llm_id},
+                agent_name=f'{SANDBOX_PREFIX} {label} {int(time.time())}')
+            self.agent_id=self.agent.get('agent_id')
+            if not self.agent_id:raise RetellError('Created chat agent has no ID.')
+            record('chat_agents',self.agent_id)
+        except BaseException:
+            self.destroy()
+            raise
 
     def start(self, dynamic_variables=None):
         chat = self.client.create_chat(self.agent_id, dynamic_variables)
@@ -208,6 +214,8 @@ class Sandbox:
         for fn, kind, obj_id in ((self.client.delete_chat_agent, "chat_agents",
                                   self.agent_id),
                                  (self.client.delete_llm, "llms", self.llm_id)):
+            if not obj_id:
+                continue
             try:
                 fn(obj_id)
                 forget(kind, obj_id)
@@ -235,13 +243,14 @@ def cmd_chat(a):
         return 2
     est = (len(turns) + 1) * CENTS_PER_MESSAGE
     print(f"source : {source}")
+    print(f"test model: {a.model}; stored settings are verified before chat")
     print(f"turns  : {len(turns)}   estimated cost ~{est:.1f} cents")
     if len(turns) > CHEAP_TURNS and not a.yes:
         print(f"ERROR: more than {CHEAP_TURNS} turns needs --yes",
               file=sys.stderr)
         return 2
 
-    box = Sandbox(client, llm_obj, label=a.label)
+    box = Sandbox(client, llm_obj, label=a.label, model=a.model)
     print(f"sandbox: llm {box.llm_id}  chat agent {box.agent_id}")
     lines = []
     try:
@@ -426,6 +435,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_pull)
 
     p = sub.add_parser("chat", help="drive a throwaway copy over text")
+    p.add_argument("--model",choices=testmodels.TEST_MODELS,default=testmodels.DEFAULT_TEST_MODEL)
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--file", help="a local LLM json or prompt file")
     g.add_argument("--llm-id", help="a live LLM, copied into a throwaway first")

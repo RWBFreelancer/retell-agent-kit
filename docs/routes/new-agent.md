@@ -30,3 +30,11 @@ Follow these steps in order. Stop and report after each one.
    Modal) in the client's account, and `delivery-check` before any publish.
 10. **Log it.** Run `log-results`. Write the changelog entry, even for a
     first build.
+
+
+## Local test alternative
+
+For conversation flows, run `local-test` before a large billed Retell round.
+Use local structure and model checks to reduce platform test volume. Keep a
+small platform check for voice and hidden runtime behavior. The single-prompt
+route still uses its existing tools. See `docs/reference/local-testing.md`.

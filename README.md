@@ -84,3 +84,21 @@ python tests/test_offline.py
 | Check, test, or edit an existing agent | `docs/routes/existing-agent.md` |
 | Understand the folder layout | `AGENTS.md` section 10 |
 | See every skill | `AGENTS.md` section 5 |
+
+
+## Local tests before billed Retell tests
+
+Run `python tools/localtest.py`. Choose OpenRouter or this ChatGPT chat, then
+choose the task models. The runner uses a read-only source copy and local tool
+fixtures. Guide: [local flow testing](docs/reference/local-testing.md).
+The existing single-prompt tools remain available.
+
+Run the added offline regression checks with:
+
+```powershell
+python -m unittest discover -s tests -p "test_local_tester*.py" -v
+```
+
+Node.js 26+ is required for code-node execution. No client credentials or data
+are needed for these self-tests. Existing kit checks remain `tests/test_offline.py`.
+Tool removal candidates are listed in `docs/TOOL-REVIEW.md`. None were removed.

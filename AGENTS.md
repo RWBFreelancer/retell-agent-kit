@@ -15,7 +15,8 @@ Keys for many accounts per service live in the git-ignored `.env`, as
 
 ## 2. Start of every session
 
-Run the `start-session` skill first.
+Run the `start-session` skill first for client work.
+Kit maintenance uses synthetic fixtures; no client selection or live pull is needed.
 
 1. Ask which client folder this session is for. Offer `new-client` if there
    is none yet.
@@ -59,6 +60,7 @@ past a gap that matters.
 | Build a conversation flow agent | `build-flow` |
 | Build a single-prompt agent | `build-single-prompt` |
 | Create the agent in Retell | `create-agent` |
+| Local flow tests with OpenRouter or ChatGPT | `local-test` |
 | Test or fix a conversation flow | `test-flow` |
 | Test or fix a single-prompt agent | `test-single-prompt` |
 | Change a live agent safely | `edit-agent` |

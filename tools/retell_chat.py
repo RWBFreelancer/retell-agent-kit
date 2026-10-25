@@ -75,6 +75,7 @@ except (AttributeError, ValueError):
     pass
 
 from retellkit import RetellClient, RetellError, agent_config, load_env
+from testmodels import force_flow, verify_flow, TEST_MODELS as SHARED_TEST_MODELS, DEFAULT_TEST_MODEL as SHARED_DEFAULT
 
 SANDBOX_PREFIX = "zz-sandbox-"
 
@@ -87,58 +88,17 @@ CENTS_PER_MESSAGE = 1.5
 
 
 def _load_test_models():
-    """The only models a sandbox may run, cheapest first, from
-    sandbox/config.json. This list is the cost gate: never widen it without
-    the client's OK for the added cost."""
-    cfg_path = Path(__file__).resolve().parent.parent / "sandbox" / "config.json"
-    try:
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
-        models = tuple(data["test_models"])
-        if models:
-            return models
-    except (OSError, ValueError, KeyError):
-        pass
-    return ("gpt-4.1-mini", "gpt-4.1-nano")
+    """Compatibility entry point for the shared sandbox model policy."""
+    return SHARED_TEST_MODELS
 
 
-TEST_MODELS = _load_test_models()
-DEFAULT_TEST_MODEL = TEST_MODELS[0]
+TEST_MODELS = SHARED_TEST_MODELS
+DEFAULT_TEST_MODEL = SHARED_DEFAULT
 
 
 def force_test_model(flow_obj, model=DEFAULT_TEST_MODEL):
-    """Return (copy, count): a deep copy with every `model_choice.model` set to
-    `model`. Refuses a model outside TEST_MODELS, and refuses a copy that still
-    names any other model afterwards."""
-    if model not in TEST_MODELS:
-        raise RetellError("sandbox model {!r} is not allowed. Use one of: {}. "
-                          "Edit sandbox/config.json to add one, with the "
-                          "client's OK for the added cost.".format(
-                              model, ", ".join(TEST_MODELS)))
-    flow = json.loads(json.dumps(flow_obj))
-    count = 0
-    seen = []
-
-    def walk(o):
-        nonlocal count
-        if isinstance(o, dict):
-            mc = o.get("model_choice")
-            if isinstance(mc, dict):
-                mc["model"] = model
-                count += 1
-            for k, v in o.items():
-                if k == "model_choice" and isinstance(v, dict):
-                    seen.append(v.get("model"))
-                else:
-                    walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
-
-    walk(flow)
-    bad = [m for m in seen if m not in TEST_MODELS]
-    if bad:
-        raise RetellError("sandbox copy still names {}; refusing".format(bad))
-    return flow, count
+    """Force and verify both current and legacy model settings on a copy."""
+    return force_flow(flow_obj,model)
 
 
 def flow_object(source):
@@ -166,22 +126,21 @@ class Sandbox:
         self.name = None
 
     def __enter__(self):
-        payload = {k: v for k, v in self.flow_obj.items() if k not in _READ_ONLY}
-        flow = self.client._request("POST", "/create-conversation-flow", body=payload)
-        self.flow_id = flow.get("conversation_flow_id")
-        if not self.flow_id:
-            raise RetellError("create-conversation-flow returned no id")
-        self.name = "{}{}-{}".format(SANDBOX_PREFIX, self.label, int(time.time()))
-        agent = self.client._request(
-            "POST", "/create-chat-agent",
-            body={"response_engine": {"type": "conversation-flow",
-                                      "conversation_flow_id": self.flow_id},
-                  "agent_name": self.name})
-        self.agent_id = agent.get("agent_id")
-        if not self.agent_id:
+        payload={k:v for k,v in self.flow_obj.items() if k not in _READ_ONLY}
+        try:
+            flow=self.client._request('POST','/create-conversation-flow',body=payload)
+            self.flow_id=flow.get('conversation_flow_id')
+            if not self.flow_id:raise RetellError('Created flow has no ID.')
+            verify_flow(self.client.get_flow(self.flow_id),self.model)
+            self.name='{}{}-{}'.format(SANDBOX_PREFIX,self.label,int(time.time()))
+            agent=self.client._request('POST','/create-chat-agent',body={
+                'response_engine':{'type':'conversation-flow','conversation_flow_id':self.flow_id},'agent_name':self.name})
+            self.agent_id=agent.get('agent_id')
+            if not self.agent_id:raise RetellError('Created chat agent has no ID.')
+            return self
+        except BaseException:
             self.destroy()
-            raise RetellError("create-chat-agent returned no agent_id")
-        return self
+            raise
 
     def __exit__(self, *exc):
         self.destroy()
@@ -289,7 +248,7 @@ def resolve_source(a, env, client):
         return flow_object(a.file), Path(a.file).stem
     cfg = agent_config(a.client, a.agent)
     flow = client.get_flow(cfg["flow_id"], a.version)
-    return flow, "{}-v{}".format(cfg["key"], flow.get("version"))
+    return flow, "{}-v{}".format(cfg["agent"], flow.get("version"))
 
 
 def cmd_smoke(a, env):

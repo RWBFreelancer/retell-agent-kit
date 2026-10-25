@@ -58,3 +58,13 @@ Point everything at `sandbox/`. See `sandbox/README.md`.
 - [ ] `python $K/sandbox/cleanup.py --client <name>` is clean.
 - [ ] Any credential probe reports nothing left over.
 - [ ] No `ZZ TEMP` workflow remains on the integration platform.
+
+
+## Local test method
+
+`tools/localtest.py` uses OpenRouter or the ChatGPT file bridge. Run `local-test`
+for bulk flow checks before a large Retell sandbox round. No Retell test charge
+applies to local execution. OpenRouter still has API costs. ChatGPT uses account
+allowance. Keep voice tests and historical agreement separate from local logic.
+Retell sandboxes must verify both stored model fields before the first chat.
+See `docs/reference/local-testing.md` and `kit/testmodels.py`.

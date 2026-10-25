@@ -206,3 +206,13 @@ path: Greeting -> Intake -> Intake
 | Lint says a node is unreachable but it is global | Older kit copy. `global_node_setting.condition` is the marker; the current lint skips those. |
 | The path is empty in a chat run | Single-prompt agent. Only flows report transitions. |
 | The sandbox ignores your edit | You used `--flow-id` on a live flow and got version 0. Use `--file`. |
+
+
+## Local test method
+
+`tools/localtest.py` uses OpenRouter or the ChatGPT file bridge. Run `local-test`
+for bulk flow checks before a large Retell sandbox round. No Retell test charge
+applies to local execution. OpenRouter still has API costs. ChatGPT uses account
+allowance. Keep voice tests and historical agreement separate from local logic.
+Retell sandboxes must verify both stored model fields before the first chat.
+See `docs/reference/local-testing.md` and `kit/testmodels.py`.

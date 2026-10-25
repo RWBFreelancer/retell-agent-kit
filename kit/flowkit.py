@@ -60,6 +60,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testmodels
 from retellkit import RetellClient, RetellError  # noqa: E402
 import sp as spkit  # noqa: E402  (reuses the sandbox bookkeeping)
 
@@ -323,17 +324,25 @@ def cmd_pull(a):
 class FlowSandbox:
     """A throwaway flow plus a throwaway chat agent. Both version 0."""
 
-    def __init__(self, client, flow_obj, label="run"):
-        self.client = client
-        self.flow = client.create_flow(flow_obj)
-        self.flow_id = self.flow["conversation_flow_id"]
-        spkit.record("flows", self.flow_id)
-        self.agent = client.create_chat_agent(
-            {"type": "conversation-flow", "conversation_flow_id": self.flow_id},
-            agent_name=f"{SANDBOX_PREFIX} flow {label} {int(time.time())}")
-        self.agent_id = self.agent["agent_id"]
-        spkit.record("chat_agents", self.agent_id)
-        self.chat_id = None
+    def __init__(self, client, flow_obj, label="run", model=testmodels.DEFAULT_TEST_MODEL):
+        self.client=client;self.flow_id=None;self.agent_id=None;self.chat_id=None
+        self.model=model
+        forced=testmodels.force_flow(flow_obj,model)
+        forced=forced[0]
+        try:
+            self.flow=client.create_flow(forced)
+            self.flow_id=self.flow.get('flow_id' if 'flow'=='llm' else 'conversation_flow_id')
+            if not self.flow_id:raise RetellError('Created sandbox has no ID.')
+            spkit.record('flows',self.flow_id)
+            testmodels.verify_flow(client.get_flow(self.flow_id),model)
+            self.agent=client.create_chat_agent({'type':'conversation-flow','conversation_flow_id':self.flow_id},
+                agent_name=f'{SANDBOX_PREFIX} {label} {int(time.time())}')
+            self.agent_id=self.agent.get('agent_id')
+            if not self.agent_id:raise RetellError('Created chat agent has no ID.')
+            spkit.record('chat_agents',self.agent_id)
+        except BaseException:
+            self.destroy()
+            raise
 
     def start(self, dynamic_variables=None):
         self.chat_id = self.client.create_chat(
@@ -378,6 +387,8 @@ class FlowSandbox:
         for fn, kind, obj_id in ((self.client.delete_chat_agent, "chat_agents",
                                   self.agent_id),
                                  (self.client.delete_flow, "flows", self.flow_id)):
+            if not obj_id:
+                continue
             try:
                 fn(obj_id)
                 spkit.forget(kind, obj_id)
@@ -400,6 +411,7 @@ def cmd_chat(a):
         print("ERROR: give at least one -m/--message", file=sys.stderr)
         return 2
     print(f"source : {source}")
+    print(f"test model: {a.model}; stored settings are verified before chat")
     print(f"turns  : {len(turns)}   estimated cost "
           f"~{(len(turns) + 1) * spkit.CENTS_PER_MESSAGE:.1f} cents")
     if len(turns) > spkit.CHEAP_TURNS and not a.yes:
@@ -407,7 +419,7 @@ def cmd_chat(a):
               file=sys.stderr)
         return 2
 
-    box = FlowSandbox(client, flow_obj, a.label)
+    box = FlowSandbox(client, flow_obj, a.label, model=a.model)
     print(f"sandbox: flow {box.flow_id}  chat agent {box.agent_id}")
     lines, path = [], []
     try:
@@ -520,6 +532,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_pull)
 
     p = sub.add_parser("chat", help="drive a throwaway copy over text")
+    p.add_argument("--model",choices=testmodels.TEST_MODELS,default=testmodels.DEFAULT_TEST_MODEL)
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--file")
     g.add_argument("--flow-id")
