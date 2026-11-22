@@ -1,5 +1,7 @@
 # AGENTS.md — retell-agent-kit
 
+Live copy: `C:\Projects\retell-agent-kit`, branch `master` (checked 2026-11-23). There is no other copy of this repo on this PC. The file `C:\Projects\retell-agent-kit-HANDOFF.md` is the old build plan of 2026-09-24.
+
 ## 1. What this repo is
 
 This repo is the kit. It holds skills, tools, docs, and templates for Retell
