@@ -1,6 +1,11 @@
 # AGENTS.md — retell-agent-kit
 
-Live copy: `C:\Projects\retell-agent-kit`, branch `master` (checked 2026-11-23). There is no other copy of this repo on this PC. The file `C:\Projects\retell-agent-kit-HANDOFF.md` is the old build plan of 2026-09-24.
+## Sources (checked 2026-11-24)
+
+- **Live:** `C:\Projects\retell-agent-kit`, branch `master`. No other copy on this PC. This repo is public: no client names here.
+- **Runs today:** `kit/`, `tools/`, `mcp/`, `templates/`, `docs/routes/`, the skills in `.claude/skills/`, `start.bat`, `tests/`.
+- **Frozen:** `C:\Projects\retell-agent-kit-HANDOFF.md` is the old build plan of 2026-09-24. Do not use it for current work.
+- **Rule:** see `C:\Projects\AGENTS.md`, "Sources". New copy, branch or frozen file: add it to `~/.claude/old-copies.json` and to this block in the same step.
 
 ## 1. What this repo is
 
