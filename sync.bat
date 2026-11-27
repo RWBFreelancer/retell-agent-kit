@@ -51,13 +51,13 @@ echo  [4/4] Uploading...
 git push
 if errorlevel 1 (
     echo.
-    echo  [X] Upload failed.
+    echo  [X] Upload failed. Open GitHub Desktop to see why.
     echo.
     pause
     exit /b 1
 )
 
 echo.
-echo  done - retell-agent-kit is up to date on GitHub
+echo  done - your phone and other machine can see this now
 echo.
 pause
